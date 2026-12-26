@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GG GLOBAL — 정품 인증 확인</title>
+    <meta name="description" content="GG GLOBAL 1st Drop 개별 정품 QR 시리얼 진위 확인" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./assets/styles.css" />
+  </head>
+  <body data-page="verify">
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href="./index.html" class="brand-mark" data-brand-logo>
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span>GG GLOBAL</span>
+          <span class="brand-tag">1ST DROP</span>
+        </a>
+
+        <div class="header-actions">
+          <nav class="nav-links" aria-label="Primary">
+            <a href="./index.html" data-i18n="navHome">공식 안내</a>
+            <a href="./verify.html" class="active" data-i18n="navVerify">정품 확인</a>
+          </nav>
+
+          <div class="lang-switch" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="ko">KO</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="ja">JA</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="verify-main">
+      <div class="container-narrow">
+        <div class="verify-header">
+          <span class="eyebrow" data-i18n="verifyEyebrow">AUTHENTICITY VERIFICATION</span>
+          <h1 class="section-title" data-i18n="verifyTitle">정품 진위 확인</h1>
+          <p class="body-copy" data-i18n="verifySubtitle"></p>
+        </div>
+
+        <section class="verify-form-card">
+          <form id="verify-form" novalidate>
+            <label for="serial-input" class="input-label" data-i18n="inputLabel">고유 시리얼 코드</label>
+            <div class="verify-input-row">
+              <input
+                id="serial-input"
+                type="text"
+                class="code-input"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                data-i18n-placeholder="inputPlaceholder"
+                placeholder="GG-HR1-7K4M-9P2X"
+              />
+              <button id="verify-submit" type="submit" class="btn btn-primary" data-i18n="btnCheck">정품 확인</button>
+            </div>
+          </form>
+
+          <div id="demo-panel" class="demo-panel" style="display: none">
+            <p class="demo-panel-text" data-i18n="demoBanner"></p>
+            <div class="demo-panel-label" data-i18n="demoLabel"></div>
+            <div class="demo-chips">
+              <button type="button" class="demo-chip" data-sample-code="GG-HR1-7K4M-9P2X" data-i18n="demoSampleFirst"></button>
+              <button type="button" class="demo-chip" data-sample-code="GG-HR1-3N8W-5Q6R" data-i18n="demoSampleFresh"></button>
+              <button type="button" class="demo-chip" data-sample-code="GG-HR1-8T2H-4V9C" data-i18n="demoSampleDuplicate"></button>
+              <button type="button" class="demo-chip" data-sample-code="GG-HR1-9X9X-0B0B" data-i18n="demoSampleBlocked"></button>
+              <button type="button" class="demo-chip" data-sample-code="GG-HR1-0000-0000" data-i18n="demoSampleInvalid"></button>
+              <button type="button" id="demo-reset-btn" class="btn btn-ghost" data-i18n="demoResetBtn"></button>
+            </div>
+          </div>
+        </section>
+
+        <section id="verify-result" class="result-card" data-state="idle" aria-live="polite">
+          <span id="result-badge" class="result-badge">VERIFICATION READY</span>
+          <h2 id="result-title" class="result-title" data-i18n="statusIdleTitle"></h2>
+          <p id="result-desc" class="result-desc" data-i18n="statusIdleDesc"></p>
+          <dl id="result-meta" class="result-meta"></dl>
+          <div class="result-actions">
+            <a href="./index.html" class="btn btn-secondary" data-i18n="btnBackHome">공식 안내 페이지로</a>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>© 2026 GG GLOBAL</span>
+        <span data-i18n="footerNote"></span>
+      </div>
+    </footer>
+
+    <script src="./assets/site-config.js"></script>
+    <script src="./assets/i18n.js"></script>
+    <script src="./assets/app.js"></script>
+  </body>
+</html>
