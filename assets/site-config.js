@@ -51,8 +51,8 @@ window.SITE_CONFIG = {
    *             실제 배포 시 apiEndpoint를 입력하고 demoMode를 false로 변경하세요.
    */
   verification: {
-    apiEndpoint: "",
-    demoMode: true,
+    apiEndpoint: "https://script.google.com/macros/s/AKfycbzsnDEna6QMs5MVrjBY8wfw5WLBntxjlrI119k1RdLXiX7meFoUd5ak4JFOKwmtJ3W07w/exec",
+    demoMode: false,
     codePattern: /^GG-[A-Z0-9]{2,6}-[A-Z0-9]{4}-[A-Z0-9]{4}$/,
     demoCodes: {
       "GG-HR1-7K4M-9P2X": { editionNo: "001", productName: "Park Harang × GG GLOBAL Art Keyring" },
