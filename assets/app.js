@@ -159,6 +159,14 @@
       .replace(/[^A-Z0-9-]/g, "");
   }
 
+  function normalizeOwnerName(raw) {
+    return String(raw || "")
+      .replace(/[\r\n\t<>]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 30);
+  }
+
   function formatDateTime(iso) {
     if (!iso) return "-";
     try {
@@ -201,7 +209,7 @@
     return verification.demoMode || !verification.apiEndpoint;
   }
 
-  async function verifyCodeDemo(code) {
+  async function verifyCodeDemo(code, ownerName, mode) {
     const verification = getConfig().verification || {};
     const demoCodes = verification.demoCodes || {};
     const nowIso = new Date().toISOString();
@@ -225,33 +233,106 @@
     const store = loadDemoState();
     const record = store[code] || {
       scanCount: entry.preScanned || 0,
+      ownerName: entry.ownerName || "",
+      registeredAt: entry.registeredAt || entry.firstScannedAt || "",
       firstScannedAt: entry.firstScannedAt || "",
     };
 
-    record.scanCount += 1;
-    if (!record.firstScannedAt) {
-      record.firstScannedAt = nowIso;
+    const isAlreadyRegistered = Boolean(record.ownerName) || record.scanCount >= 1;
+
+    if (mode === "check") {
+      if (isAlreadyRegistered) {
+        return {
+          ok: true,
+          state: "already_verified",
+          duplicateBlocked: true,
+          code,
+          editionNo: entry.editionNo,
+          productName: entry.productName,
+          ownerName: record.ownerName,
+          registeredAt: record.registeredAt || record.firstScannedAt,
+          scanCount: record.scanCount,
+          firstScannedAt: record.firstScannedAt,
+          lastScannedAt: record.lastScannedAt || record.firstScannedAt,
+        };
+      }
+      return {
+        ok: false,
+        state: "name_required",
+        code,
+        editionNo: entry.editionNo,
+        productName: entry.productName,
+        scanCount: 0,
+      };
     }
+
+    // 이미 등록된 코드는 중복 등록 차단 (기존 성함 절대 덮어쓰기 불가)
+    if (isAlreadyRegistered) {
+      record.scanCount += 1;
+      record.lastScannedAt = nowIso;
+      store[code] = record;
+      saveDemoState(store);
+
+      return {
+        ok: true,
+        state: "already_verified",
+        duplicateBlocked: true,
+        code,
+        editionNo: entry.editionNo,
+        productName: entry.productName,
+        ownerName: record.ownerName,
+        registeredAt: record.registeredAt || record.firstScannedAt,
+        scanCount: record.scanCount,
+        firstScannedAt: record.firstScannedAt,
+        lastScannedAt: record.lastScannedAt,
+      };
+    }
+
+    // 최초 등록 시 성함 필수
+    if (!ownerName) {
+      return {
+        ok: false,
+        state: "name_required",
+        code,
+        editionNo: entry.editionNo,
+        productName: entry.productName,
+        scanCount: 0,
+      };
+    }
+
+    record.scanCount = 1;
+    record.ownerName = ownerName;
+    record.registeredAt = nowIso;
+    record.firstScannedAt = nowIso;
     record.lastScannedAt = nowIso;
     store[code] = record;
     saveDemoState(store);
 
     return {
       ok: true,
-      state: record.scanCount === 1 ? "first_verified" : "already_verified",
+      state: "first_verified",
       code,
       editionNo: entry.editionNo,
       productName: entry.productName,
+      ownerName: record.ownerName,
+      registeredAt: record.registeredAt,
       scanCount: record.scanCount,
       firstScannedAt: record.firstScannedAt,
       lastScannedAt: record.lastScannedAt,
     };
   }
 
-  async function verifyCodeLive(code) {
+  async function verifyCodeLive(code, ownerName, mode) {
     const endpoint = String(getConfig().verification.apiEndpoint).trim();
     const sep = endpoint.includes("?") ? "&" : "?";
-    const url = `${endpoint}${sep}code=${encodeURIComponent(code)}`;
+    const qs = new URLSearchParams({
+      code,
+      mode: mode || "verify",
+    });
+    if (ownerName) {
+      qs.set("ownerName", ownerName);
+    }
+    const url = `${endpoint}${sep}${qs.toString()}`;
 
     const res = await fetch(url, { method: "GET", cache: "no-store" });
     if (!res.ok) {
@@ -278,6 +359,7 @@
       loading: { badge: "CHECKING", titleKey: "statusLoadingTitle", descKey: "statusLoadingDesc" },
       first_verified: { badgeKey: "statusFirstBadge", titleKey: "statusFirstTitle", descKey: "statusFirstDesc" },
       already_verified: { badgeKey: "statusDuplicateBadge", titleKey: "statusDuplicateTitle", descKey: "statusDuplicateDesc" },
+      name_required: { badgeKey: "statusNameRequiredBadge", titleKey: "statusNameRequiredTitle", descKey: "statusNameRequiredDesc" },
       not_found: { badgeKey: "statusNotFoundBadge", titleKey: "statusNotFoundTitle", descKey: "statusNotFoundDesc" },
       blocked: { badgeKey: "statusBlockedBadge", titleKey: "statusBlockedTitle", descKey: "statusBlockedDesc" },
       invalid: { badgeKey: "statusInvalidBadge", titleKey: "statusInvalidTitle", descKey: "statusInvalidDesc" },
@@ -297,16 +379,22 @@
     if (data.code) {
       rows.push({ label: t("fieldCode"), value: data.code });
     }
+    if (data.ownerName) {
+      rows.push({ label: t("fieldOwner"), value: data.ownerName });
+    }
     if (data.editionNo) {
       rows.push({ label: t("fieldEdition"), value: `#${data.editionNo} ${t("fieldEditionOf")}` });
     }
     if (data.productName) {
       rows.push({ label: t("fieldProduct"), value: data.productName });
     }
-    if (typeof data.scanCount === "number") {
+    if (data.registeredAt) {
+      rows.push({ label: t("fieldRegisteredAt"), value: formatDateTime(data.registeredAt) });
+    }
+    if (typeof data.scanCount === "number" && data.scanCount > 0) {
       rows.push({ label: t("fieldScanCount"), value: `${data.scanCount} ${t("fieldCountUnit")}` });
     }
-    if (data.firstScannedAt) {
+    if (data.firstScannedAt && data.firstScannedAt !== data.registeredAt) {
       rows.push({
         label: t("fieldFirstScanned"),
         value:
@@ -332,11 +420,14 @@
     });
   }
 
-  async function runVerification(rawInput) {
+  async function runVerification(rawInput, rawOwnerName, mode) {
     const input = document.getElementById("serial-input");
+    const ownerInput = document.getElementById("owner-input");
     const submitBtn = document.getElementById("verify-submit");
     const code = normalizeCode(rawInput);
+    const ownerName = normalizeOwnerName(rawOwnerName !== undefined ? rawOwnerName : ownerInput ? ownerInput.value : "");
     if (input) input.value = code;
+    if (ownerInput && rawOwnerName !== undefined) ownerInput.value = ownerName;
 
     const pattern = getConfig().verification?.codePattern || /^GG-[A-Z0-9]{2,6}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
     if (!code || !pattern.test(code)) {
@@ -351,10 +442,16 @@
     renderVerifyResult("loading", { code });
 
     try {
-      const res = isDemoActive() ? await verifyCodeDemo(code) : await verifyCodeLive(code);
-      const validStates = ["first_verified", "already_verified", "not_found", "blocked", "invalid"];
+      const effectiveMode = mode || "verify";
+      const res = isDemoActive()
+        ? await verifyCodeDemo(code, ownerName, effectiveMode)
+        : await verifyCodeLive(code, ownerName, effectiveMode);
+      const validStates = ["first_verified", "already_verified", "name_required", "not_found", "blocked", "invalid"];
       const nextState = validStates.includes(res.state) ? res.state : "error";
       renderVerifyResult(nextState, res);
+      if (nextState === "name_required" && ownerInput) {
+        ownerInput.focus();
+      }
     } catch (_) {
       renderVerifyResult("error", { code });
     } finally {
@@ -368,6 +465,7 @@
   function initVerifyPage() {
     const form = document.getElementById("verify-form");
     const input = document.getElementById("serial-input");
+    const ownerInput = document.getElementById("owner-input");
     const demoPanel = document.getElementById("demo-panel");
     const resetBtn = document.getElementById("demo-reset-btn");
 
@@ -378,14 +476,14 @@
     if (form) {
       form.addEventListener("submit", (e) => {
         e.preventDefault();
-        runVerification(input ? input.value : "");
+        runVerification(input ? input.value : "", ownerInput ? ownerInput.value : "", "verify");
       });
     }
 
     document.querySelectorAll("[data-sample-code]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const sample = btn.getAttribute("data-sample-code");
-        runVerification(sample);
+        runVerification(sample, ownerInput ? ownerInput.value : "", "check");
       });
     });
 
@@ -398,6 +496,7 @@
         }
         renderVerifyResult("idle", null);
         if (input) input.value = "";
+        if (ownerInput) ownerInput.value = "";
         alert(t("demoResetDone"));
       });
     }
@@ -405,7 +504,7 @@
     const params = new URLSearchParams(window.location.search);
     const codeFromUrl = params.get("code");
     if (codeFromUrl) {
-      runVerification(codeFromUrl);
+      runVerification(codeFromUrl, "", "check");
     } else {
       renderVerifyResult("idle", null);
     }

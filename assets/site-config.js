@@ -25,20 +25,22 @@ window.SITE_CONFIG = {
    */
   assets: {
     logo: "",
-    heroKeyring: "",
-    detailCase: "",
-    detailCraft: "",
-    artistMotif: "",
+    brandCharacter: "./assets/images/brand-character.png",
+    heroKeyring: "./assets/images/상품이미지/IMG_1584.PNG",
+    detailCase: "./assets/images/상품이미지/IMG_1585.PNG",
+    detailCraft: "./assets/images/상품이미지/IMG_1586.JPG",
+    detailCert: "./assets/images/상품이미지/IMG_1583.JPG",
+    artistMotif: "./assets/images/park-harang/2025/07_호작도_34711.jpg",
   },
 
   /**
    * 공식 SNS · 문의 링크 (확인 후 URL 입력 시 자동으로 버튼이 나타납니다)
    */
   links: {
-    instagram: "",
+    instagram: "https://www.instagram.com/gg_global.kr.official/",
     website: "",
     kakao: "",
-    email: "",
+    email: "gg-global@naver.com",
   },
 
   /**
@@ -55,7 +57,14 @@ window.SITE_CONFIG = {
     demoCodes: {
       "GG-HR1-7K4M-9P2X": { editionNo: "001", productName: "Park Harang × GG GLOBAL Art Keyring" },
       "GG-HR1-3N8W-5Q6R": { editionNo: "042", productName: "Park Harang × GG GLOBAL Art Keyring" },
-      "GG-HR1-8T2H-4V9C": { editionNo: "128", productName: "Park Harang × GG GLOBAL Art Keyring", preScanned: 3, firstScannedAt: "2026-12-26T14:20:10+09:00" },
+      "GG-HR1-8T2H-4V9C": {
+        editionNo: "128",
+        productName: "Park Harang × GG GLOBAL Art Keyring",
+        preScanned: 3,
+        ownerName: "김민수",
+        firstScannedAt: "2026-12-26T14:20:10+09:00",
+        registeredAt: "2026-12-26T14:20:10+09:00",
+      },
       "GG-HR1-9X9X-0B0B": { editionNo: "199", productName: "Park Harang × GG GLOBAL Art Keyring", blocked: true },
     },
   },

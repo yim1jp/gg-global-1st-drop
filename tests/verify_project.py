@@ -82,7 +82,7 @@ class TestProjectIntegrity(unittest.TestCase):
             refs = re.findall(r'(?:src|href)="(\./[^"]+)"', text)
             self.assertGreater(len(refs), 0)
             for ref in refs:
-                target = ROOT / ref.lstrip("./").split("#")[0]
+                target = ROOT / ref.lstrip("./").split("#")[0].split("?")[0]
                 self.assertTrue(target.exists(), f"{html_name} references missing {ref}")
 
     def test_i18n_keys_match_across_ko_en_ja(self) -> None:

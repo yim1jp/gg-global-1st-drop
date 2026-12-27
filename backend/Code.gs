@@ -3,7 +3,12 @@
  *
  * [시트 구성]
  * 시트 이름: codes
- * 1행 헤더: code | edition_no | product_name | status | scan_count | first_scanned_at | last_scanned_at | memo
+ * 1행 헤더: code | edition_no | product_name | status | scan_count | first_scanned_at | last_scanned_at | owner_name | registered_at | memo
+ *
+ * [중복 등록 방지]
+ * - owner_name이 비어 있는 최초 1회 인증 시에만 성함과 등록 일시가 기록됩니다.
+ * - 이미 등록된 코드는 다른 이름으로 다시 요청해도 기존 owner_name이 절대 덮어쓰이지 않고
+ *   already_verified (duplicateBlocked: true) 응답과 함께 최초 등록자 성함을 반환합니다.
  *
  * [배포 방법]
  * 1. Google Sheets에서 새 스프레드시트를 만들고 시트 이름을 `codes`로 변경합니다.
@@ -26,7 +31,10 @@ const CODE_PATTERN = /^GG-[A-Z0-9]{2,6}-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 function doGet(e) {
   const rawCode = (e && e.parameter && e.parameter.code) || "";
+  const rawName = (e && e.parameter && e.parameter.ownerName) || "";
+  const mode = String((e && e.parameter && e.parameter.mode) || "verify").trim().toLowerCase();
   const code = normalizeCode_(rawCode);
+  const ownerName = normalizeOwnerName_(rawName);
 
   if (!code || !CODE_PATTERN.test(code)) {
     return jsonResponse_({
@@ -36,7 +44,7 @@ function doGet(e) {
     });
   }
 
-  // 동시 스캔 시 조회 횟수 누락/중복 기록을 방지하기 위한 스크립트 락
+  // 동시 스캔/등록 시 조회 횟수 누락 및 중복 등록을 방지하기 위한 스크립트 락
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(10000)) {
     return jsonResponse_({
@@ -67,8 +75,9 @@ function doGet(e) {
       });
     }
 
-    // A: code, B: edition_no, C: product_name, D: status, E: scan_count, F: first_scanned_at, G: last_scanned_at
-    const values = sheet.getRange(2, 1, lastRow - 1, 7).getValues();
+    // A: code, B: edition_no, C: product_name, D: status, E: scan_count,
+    // F: first_scanned_at, G: last_scanned_at, H: owner_name, I: registered_at
+    const values = sheet.getRange(2, 1, lastRow - 1, 9).getValues();
     let rowIndex = -1;
     let rowData = null;
 
@@ -93,6 +102,8 @@ function doGet(e) {
     const status = String(rowData[3] || "active").trim().toLowerCase();
     const prevCount = Number(rowData[4] || 0);
     const prevFirst = rowData[5] ? toIso_(rowData[5]) : "";
+    const prevOwner = String(rowData[7] || "").trim();
+    const prevRegisteredAt = rowData[8] ? toIso_(rowData[8]) : prevFirst;
 
     if (status === "blocked") {
       return jsonResponse_({
@@ -104,20 +115,83 @@ function doGet(e) {
       });
     }
 
-    const nowIso = new Date().toISOString();
-    const nextCount = prevCount + 1;
-    const firstScannedAt = prevFirst || nowIso;
+    const isAlreadyRegistered = Boolean(prevOwner) || prevCount >= 1;
 
-    sheet.getRange(rowIndex, 5, 1, 3).setValues([[nextCount, firstScannedAt, nowIso]]);
+    // QR 자동 진입 시 상태를 먼저 읽는 check 모드 (조회수 증가 없음)
+    if (mode === "check") {
+      if (isAlreadyRegistered) {
+        return jsonResponse_({
+          ok: true,
+          state: "already_verified",
+          duplicateBlocked: true,
+          code: code,
+          editionNo: editionNo,
+          productName: productName,
+          ownerName: prevOwner,
+          registeredAt: prevRegisteredAt,
+          scanCount: prevCount,
+          firstScannedAt: prevFirst,
+          lastScannedAt: rowData[6] ? toIso_(rowData[6]) : prevFirst,
+        });
+      }
+      return jsonResponse_({
+        ok: true,
+        state: "name_required",
+        code: code,
+        editionNo: editionNo,
+        productName: productName,
+        scanCount: prevCount,
+      });
+    }
+
+    // 이미 등록된 코드는 중복 등록 차단 (기존 성함 절대 보존)
+    if (isAlreadyRegistered) {
+      const nowIso = new Date().toISOString();
+      const nextCount = prevCount + 1;
+      sheet.getRange(rowIndex, 5).setValue(nextCount);
+      sheet.getRange(rowIndex, 7).setValue(nowIso);
+
+      return jsonResponse_({
+        ok: true,
+        state: "already_verified",
+        duplicateBlocked: true,
+        code: code,
+        editionNo: editionNo,
+        productName: productName,
+        ownerName: prevOwner,
+        registeredAt: prevRegisteredAt,
+        scanCount: nextCount,
+        firstScannedAt: prevFirst,
+        lastScannedAt: nowIso,
+      });
+    }
+
+    // 최초 등록 시에는 성함 필수
+    if (!ownerName) {
+      return jsonResponse_({
+        ok: false,
+        state: "name_required",
+        code: code,
+        editionNo: editionNo,
+        productName: productName,
+        scanCount: 0,
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextCount = 1;
+    sheet.getRange(rowIndex, 5, 1, 5).setValues([[nextCount, nowIso, nowIso, ownerName, nowIso]]);
 
     return jsonResponse_({
       ok: true,
-      state: nextCount === 1 ? "first_verified" : "already_verified",
+      state: "first_verified",
       code: code,
       editionNo: editionNo,
       productName: productName,
+      ownerName: ownerName,
+      registeredAt: nowIso,
       scanCount: nextCount,
-      firstScannedAt: firstScannedAt,
+      firstScannedAt: nowIso,
       lastScannedAt: nowIso,
     });
   } catch (err) {
@@ -129,6 +203,14 @@ function doGet(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function normalizeOwnerName_(val) {
+  return String(val || "")
+    .replace(/[\r\n\t<>]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 30);
 }
 
 function normalizeCode_(val) {

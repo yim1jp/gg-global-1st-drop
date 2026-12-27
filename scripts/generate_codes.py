@@ -28,6 +28,8 @@ HEADERS = [
     "scan_count",
     "first_scanned_at",
     "last_scanned_at",
+    "owner_name",
+    "registered_at",
     "memo",
 ]
 
@@ -57,7 +59,7 @@ def write_master_csv(codes: list[str], output_path: Path, product_name: str, bas
         writer.writerow(HEADERS)
         for idx, code in enumerate(codes, start=1):
             edition_no = f"{idx:03d}"
-            writer.writerow([code, edition_no, product_name, "active", 0, "", "", ""])
+            writer.writerow([code, edition_no, product_name, "active", 0, "", "", "", "", ""])
 
     mapping_path = output_path.with_name("qr_print_mapping.csv")
     clean_base = base_url.strip()
